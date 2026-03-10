@@ -518,6 +518,8 @@ function applyEdit(val) {
 // ─── EMAIL ─────────────────────────────────────────────────────────────────────
 let _emailCtx = null;
 let EMAIL_COUNT = {}; // contador de envios por aluno
+
+function _countBadge(n){if(!n)return '';return '<span style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:2px 8px;border-radius:8px;font-size:10.5px;font-weight:700;white-space:nowrap">'+n+'x enviado</span>';}
 try { const s = localStorage.getItem('bangu_email_count'); if(s) EMAIL_COUNT = JSON.parse(s); } catch(e){}
 
 function buildEmailBody(nome, missingDocs, turma) {
@@ -576,6 +578,15 @@ function _registrarEnvio(nome, emailAddr, missingDocs) {
   closeModal();
   const total = EMAIL_COUNT[nome];
   showToast(`✅ E-mail aberto! (${total}ª vez para este responsável)`);
+  renderPage(_currentPage);
+}
+function desfazerEnvio(nome) {
+  if (!confirm(`Desfazer o registro de envio para "${nome}"?\n\nIsso não cancela o e-mail já enviado, mas remove o histórico do dashboard (contador e data).`)) return;
+  delete EMAIL_SENT[nome];
+  delete EMAIL_COUNT[nome];
+  saveAll();
+  try { localStorage.setItem('bangu_email_count', JSON.stringify(EMAIL_COUNT)); } catch(e){}
+  showToast(`↩️ Registro de envio removido para ${nome.split(' ')[0]}.`);
   renderPage(_currentPage);
 }
 function handleEmailInput(nome, val) {
@@ -868,6 +879,7 @@ function renderEmails() {
     const missing = Object.entries(a.docs).filter(([,v])=>v!=='ok'&&v!=='vazio').map(([k])=>k);
     const emailVal = EMAILS[a.nome] || '';
     const sent = EMAIL_SENT[a.nome];
+    const emailCount = EMAIL_COUNT[a.nome] || 0;
     const safeNome = a.nome.replace(/'/g,"\\'");
     return `<div class="email-row">
       <div style="min-width:185px;flex:1.2">
@@ -880,8 +892,9 @@ function renderEmails() {
         onchange="handleEmailInput('${safeNome}',this.value)">
       ${sent
         ? `<span class="email-sent-badge">✅ Enviado ${sent}</span>
-           <button class="btn-email" style="background:#6b7280;font-size:11px" onclick="openEmailModal('${safeNome}',${JSON.stringify(missing)},'${emailVal}','${a.turma||''}')">🔁 Reenviar</button>`
-        : `<button class="btn-email" ${!emailVal?'disabled':''} onclick="openEmailModal('${safeNome}',${JSON.stringify(missing)},'${emailVal}','${a.turma||''}')">📤 Enviar</button>`
+           <button class="btn-email" style="background:#6b7280;font-size:11px;gap:6px" onclick="openEmailModal('${safeNome}',${JSON.stringify(missing)},'${emailVal}','${a.turma||''}')">&#x1f501; Reenviar <span style="background:rgba(255,255,255,0.25);border-radius:10px;padding:0 6px;font-size:10px;min-width:16px;text-align:center">${emailCount}</span></button>
+           <button class="btn-email" style="background:#f87171;font-size:11px;padding:5px 9px" title="Desfazer registro de envio" onclick="desfazerEnvio('${safeNome}')">&#x21a9;&#xfe0f; Desfazer</button>`
+        : `<button class="btn-email" ${!emailVal?'disabled':''} onclick="openEmailModal('${safeNome}',${JSON.stringify(missing)},'${emailVal}','${a.turma||''}')">&#x1f4e4; Enviar <span style="background:rgba(255,255,255,0.25);border-radius:10px;padding:0 6px;font-size:10px;min-width:16px;text-align:center">${emailCount}</span></button>`
       }
     </div>`;
   }).join('');
@@ -894,6 +907,30 @@ function renderEmails() {
     </div>
     <div class="email-panel">
       <h2>✉️ E-mails para Alunos com Pendências — 2025</h2>
+      <details style="margin-bottom:16px;border:1px solid #dbeafe;border-radius:10px;overflow:hidden">
+        <summary style="background:#eff6ff;padding:10px 14px;cursor:pointer;font-size:13px;font-weight:600;color:#1d4ed8;list-style:none;display:flex;align-items:center;gap:8px">
+          📋 Ver exemplo de mensagem enviada
+          <span style="margin-left:auto;font-size:11px;font-weight:400;color:#6b7280">clique para expandir</span>
+        </summary>
+        <div style="padding:14px 16px;background:#f8faff;border-top:1px solid #dbeafe">
+          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:16px;font-size:12.5px;color:#374151;line-height:1.8;font-family:Georgia,serif">
+            <div><strong>Para:</strong> responsavel@email.com</div>
+            <div><strong>Assunto:</strong> Pendência de Documentação — Matriz Educação Bangu</div>
+            <br>
+            <div>Prezado responsável,</div>
+            <br>
+            <div>Informamos que o(s) seguinte(s) documento(s) do(a) aluno(a) <strong>LUCAS VIANNA GOMES</strong>, do 3º ano (3AFA11) da unidade Bangu, encontra(m)-se pendente(s) em nosso sistema:</div>
+            <br>
+            <div>• Histórico Fund.</div>
+            <div>• CPF</div>
+            <br>
+            <div>Solicitamos, por gentileza, que o(s) documento(s) seja(m) enviado(s) em resposta a este e-mail, para que possamos atualizar o cadastro.</div>
+            <br>
+            <div>Atenciosamente,<br><strong>Coordenação — Matriz Educação Bangu</strong></div>
+          </div>
+          <p style="font-size:11px;color:#9ca3af;margin-top:8px;margin-bottom:0">⚠️ A mensagem é gerada automaticamente com o nome, turma e documentos pendentes de cada aluno.</p>
+        </div>
+      </details>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
         <p style="font-size:12px;color:#6b7280">Preencha o e-mail e clique em <strong>📤 Enviar</strong> para abrir o Gmail com a mensagem pronta.</p>
         <div style="display:flex;gap:8px">
